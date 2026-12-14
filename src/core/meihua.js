@@ -5,12 +5,12 @@ import { getMonthlyQiContext, findBridgingElement } from './solarTerm.js';
 const YAO_POSITIONS = ['初', '二', '三', '四', '五', '上'];
 const DIZHI_NAMES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
-const ELEMENT_FAVORABLE_SEASON = {
-  木: '寅卯春令 / 亥子水令',
-  火: '巳午夏令 / 寅卯木令',
-  土: '辰戌丑未四季 / 巳午火令',
-  金: '申酉秋令 / 四季土令',
-  水: '亥子冬令 / 申酉金令',
+const ELEMENT_BRANCHES = {
+  木: '寅 / 卯',
+  火: '巳 / 午',
+  土: '辰 / 戌 / 丑 / 未',
+  金: '申 / 酉',
+  水: '亥 / 子',
 };
 
 const GENERATED_BY = {
@@ -19,6 +19,14 @@ const GENERATED_BY = {
   土: '火',
   金: '土',
   水: '金',
+};
+
+const CONTROLLED_BY = {
+  木: '金',
+  火: '水',
+  土: '木',
+  金: '火',
+  水: '土',
 };
 
 /** 将任意正整数规约到 1..mod（余 0 取 mod，梅花易数除八除六法） */
@@ -255,6 +263,18 @@ function analyzeQiDynamics({
           shortLabel: `变出${bianYongTrigram.name}${bridgeEl}化克`,
           detail: `初起用${yongEl}克体${tiEl}，终局变出${bianYongTrigram.name}${bridgeEl}（${bianQi.label}）通关化杀，气由克转生、后程渐明。`,
         };
+      } else if (monthQi.element === bridgeEl) {
+        mediation = {
+          active: true,
+          scope: '月令天时',
+          attackerEl: yongEl,
+          bridgeEl,
+          bridgeTrigram: null,
+          bridgeQi: monthQi.stateMap[bridgeEl],
+          strengthTier: 'strong',
+          shortLabel: `月令${monthQi.monthLabel}${bridgeEl}通关`,
+          detail: `本虽用${yongEl}克体${tiEl}，妙在时值${monthQi.monthLabel}${bridgeEl}旺当令，天时自然通关（「${yongEl}生${bridgeEl} → ${bridgeEl}生${tiEl}」），外阻借势可化。`,
+        };
       }
     }
   } else if (bianRelation.code === 'yongketi') {
@@ -272,6 +292,18 @@ function analyzeQiDynamics({
         shortLabel: `互含${huBridge.name}${bridgeEl}缓冲`,
         detail: `终局虽见变${bianEl}克体${tiEl}，幸互卦藏${huBridge.name}${bridgeEl}（${huBridge.qi.label}）居中调和，可借中途铺垫缓释后患。`,
       };
+    } else if (bridgeEl && monthQi.element === bridgeEl) {
+      mediation = {
+        active: true,
+        scope: '月令缓冲',
+        attackerEl: bianEl,
+        bridgeEl,
+        bridgeTrigram: null,
+        bridgeQi: monthQi.stateMap[bridgeEl],
+        strengthTier: 'strong',
+        shortLabel: `月令${monthQi.monthLabel}${bridgeEl}化克`,
+        detail: `终局虽见变${bianEl}克体${tiEl}，幸当下${monthQi.monthLabel}${bridgeEl}旺司权，得天时居中化解、其克大减。`,
+      };
     }
   }
 
@@ -286,6 +318,7 @@ function analyzeQiDynamics({
     roleName: '用',
     monthLabel: monthQi.monthLabel,
     mediated: Boolean(mediation && mediation.attackerEl === yongEl && mediation.strengthTier !== 'weak'),
+    mediationScope: mediation?.scope || null,
   });
 
   const midStage = assessMiddleStage({
@@ -307,7 +340,12 @@ function analyzeQiDynamics({
     otherQi: bianQi,
     roleName: '变',
     monthLabel: monthQi.monthLabel,
-    mediated: Boolean(mediation && mediation.scope === '互卦缓冲' && mediation.strengthTier !== 'weak'),
+    mediated: Boolean(
+      mediation &&
+        (mediation.scope === '互卦缓冲' || mediation.scope === '月令缓冲') &&
+        mediation.strengthTier !== 'weak'
+    ),
+    mediationScope: mediation?.scope || null,
   });
 
   // 4. 综合气数动态总势（融合体旺衰、起承结走势、通关与党众）
@@ -325,15 +363,20 @@ function analyzeQiDynamics({
     endStage.dynamicScore * 1.25 +
     mediationBonus;
 
+  const isWeakAuspiciousBian =
+    (bianRelation.code === 'shengti' || bianRelation.code === 'bihe') && bianQi.tier === 'weak';
+
   let verdict = '气数平流 · 相机而动';
   if (mediation?.active && mediation.strengthTier !== 'weak' && benRelation.code === 'yongketi' && endStage.dynamicScore >= 0.3) {
-    verdict = '通关化克 · 先阻后畅';
+    verdict = mediation.scope === '月令天时' ? '月令通关 · 借势化阻' : '通关化克 · 先阻后畅';
   } else if (benRelation.code === 'yongketi' && tiQi.tier === 'strong' && yongQi.tier === 'weak' && endStage.dynamicScore >= 0) {
     verdict = '体旺克轻 · 化险可成';
+  } else if (isWeakAuspiciousBian && startStage.dynamicScore >= 0) {
+    verdict = '终局向吉 · 宜待时彰';
   } else if (startStage.dynamicScore >= 1.0 && endStage.dynamicScore >= 1.0) {
     verdict = tiQi.tier === 'strong' ? '得令通达 · 气势充盈' : '始顺终吉 · 循势而进';
-  } else if (startStage.dynamicScore < 0 && endStage.dynamicScore >= 0.8) {
-    verdict = '先抑后扬 · 终得转机';
+  } else if (startStage.dynamicScore < 0 && endStage.dynamicScore >= 0.65) {
+    verdict = isWeakAuspiciousBian ? '先抑后扬 · 缓待成势' : '先抑后扬 · 终得转机';
   } else if (startStage.dynamicScore >= 0.8 && endStage.dynamicScore < -0.2) {
     verdict = '初顺后谨 · 宜早收官';
   } else if (benRelation.code === 'tikeyong' && tiQi.tier === 'weak' && yongQi.tier === 'strong') {
@@ -345,13 +388,13 @@ function analyzeQiDynamics({
   } else if (totalMomentum >= 1.6) {
     verdict = '党众助体 · 顺势可为';
   } else if (tiQi.tier === 'strong' && drainCount >= 2) {
-    verdict = '体旺泄秀 · 劳有所得';
+    verdict = '体旺堪泄 · 劳有所得';
   }
 
   // 5. 气数流转综述（自然流畅，交代月令、起承结与动因）
   const partyDesc =
     assistCount >= 3
-      ? '互变多助体党，声势相扶'
+      ? '外位四卦多助体党，声势相扶'
       : assistCount >= 2
         ? '局中尚有扶助之气'
         : attackCount + drainCount >= 3
@@ -363,13 +406,18 @@ function analyzeQiDynamics({
     `${startStage.sentence}；${midStage.sentence}；${endStage.sentence}。` +
     `${partyDesc}，观其气数流转，整体偏「${verdict}」。`;
 
-  // 6. 得气与转化参考
-  const genTiEl = GENERATED_BY[tiEl];
-  const timingHint = mediation?.active
-    ? `局含「${mediation.bridgeEl}」为通关枢纽（当令${mediation.bridgeQi.label}）；体${tiEl}亦喜${genTiEl}、${tiEl}气助旺（参考：${ELEMENT_FAVORABLE_SEASON[tiEl]}）。`
-    : tiQi.tier === 'weak'
-      ? `体${tiEl}当下失令（${tiQi.label}），待${genTiEl}、${tiEl}气转旺或借同气助缘时更利顺行（参考：${ELEMENT_FAVORABLE_SEASON[tiEl]}）。`
-      : `体${tiEl}当下得气（${tiQi.fullLabel}），宜乘时推进并兼顾变卦走势（助气参考：${ELEMENT_FAVORABLE_SEASON[tiEl]}）。`;
+  // 6. 三路精准「气数应期坐标」（远应年月、近应日时，不僵断单月）
+  const timingHint = buildTimingAdvice({
+    tiEl,
+    tiQi,
+    yongEl,
+    yongQi,
+    bianEl,
+    bianQi,
+    benRelation,
+    bianRelation,
+    mediation,
+  });
 
   return {
     verdict,
@@ -381,15 +429,84 @@ function analyzeQiDynamics({
   };
 }
 
-function assessPairStage({ stage, rel, tiEl, tiQi, otherEl, otherQi, roleName, monthLabel, mediated }) {
+/**
+ * 三路气数应期推演：
+ * 1) 忌神当令克体 -> 取通关五行或制忌五行；
+ * 2) 吉利变卦处囚死 -> 取变卦五行当令或生扶变卦之气；
+ * 3) 体卦失令囚死 -> 取体卦旺相或生体之气；
+ * 4) 局势已顺 -> 给出乘势落地坐标。
+ * 全程严格标注“近事参日/时，长事参月令”，避免脱离占问尺度的僵断。
+ */
+function buildTimingAdvice({
+  tiEl,
+  tiQi,
+  yongEl,
+  yongQi,
+  bianEl,
+  bianQi,
+  benRelation,
+  bianRelation,
+  mediation,
+}) {
+  const fmtEl = (el) => `${el}（${ELEMENT_BRANCHES[el]}）`;
+
+  // 情况 A：本卦或变卦见当令忌神（旺/相）克体
+  let strongAttacker = null;
+  if (benRelation.code === 'yongketi' && yongQi.tier === 'strong') strongAttacker = yongEl;
+  else if (bianRelation.code === 'yongketi' && bianQi.tier === 'strong') strongAttacker = bianEl;
+
+  if (strongAttacker) {
+    const bridgeEl = findBridgingElement(strongAttacker, tiEl);
+    const suppressEl = CONTROLLED_BY[strongAttacker];
+    return `应期坐标（制忌通关）：忌神${strongAttacker}当令，宜待【${fmtEl(bridgeEl)}】通关化克或【${fmtEl(suppressEl)}】制忌解围之时——近事参日/时，长事参月令。`;
+  }
+
+  // 情况 B：终局变卦呈吉（变生体 / 比和），但变卦自身处囚/死地，吉象待彰
+  if ((bianRelation.code === 'shengti' || bianRelation.code === 'bihe') && bianQi.tier === 'weak') {
+    const genBian = GENERATED_BY[bianEl];
+    return `应期坐标（吉变待彰）：终局变出${bianEl}虽吉而当下处「${bianQi.label}」地，待【${fmtEl(bianEl)}】当令或【${fmtEl(genBian)}】生扶之时渐趋兑现——近事参日/时，长事参月令。`;
+  }
+
+  // 情况 C：体卦自身失令（囚/死）
+  if (tiQi.tier === 'weak') {
+    const genTi = GENERATED_BY[tiEl];
+    const medNote = mediation?.active ? `（兼重通关枢纽${fmtEl(mediation.bridgeEl)}）` : '';
+    return `应期坐标（体气复旺）：体${tiEl}当下失令处「${tiQi.label}」地，待【${fmtEl(tiEl)}】当令或【${fmtEl(genTi)}】生体之时最利顺行${medNote}——近事参日/时，长事参月令。`;
+  }
+
+  // 情况 D：体卦得气或平缓，取乘势节点
+  const genTi = GENERATED_BY[tiEl];
+  if (mediation?.active) {
+    return `应期坐标（借势化阻）：以【${fmtEl(mediation.bridgeEl)}】为通关枢纽，逢【${fmtEl(tiEl)}】气机相协更利推进——近事参日/时，长事参月令。`;
+  }
+  return `应期坐标（乘势节点）：体${tiEl}当下处「${tiQi.fullLabel}」态，逢【${fmtEl(tiEl)}】或【${fmtEl(genTi)}】助气之时较易落地——近事参日/时，长事参月令。`;
+}
+
+function assessPairStage({
+  stage,
+  rel,
+  tiEl,
+  tiQi,
+  otherEl,
+  otherQi,
+  roleName,
+  monthLabel,
+  mediated,
+  mediationScope,
+}) {
+  const isBian = roleName === '变';
+
   if (rel.code === 'yongketi') {
     if (mediated) {
       return {
         stage,
-        tag: '遇克有化',
+        tag: mediationScope === '月令天时' || mediationScope === '月令缓冲' ? '月令化克' : '遇克有化',
         tone: 'favorable',
-        dynamicScore: 0.15,
-        sentence: `${roleName}卦${otherEl}（${otherQi.label}）虽克体${tiEl}，幸局中有通关之气转化`,
+        dynamicScore: 0.25,
+        sentence:
+          mediationScope === '月令天时' || mediationScope === '月令缓冲'
+            ? `${roleName}卦${otherEl}（${otherQi.label}）虽克体${tiEl}，妙在${monthLabel}当令之气居中自然通关，外阻借势可化`
+            : `${roleName}卦${otherEl}（${otherQi.label}）虽克体${tiEl}，幸局中有通关之气转化`,
       };
     }
     if (tiQi.tier === 'strong' && otherQi.tier === 'weak') {
@@ -451,10 +568,12 @@ function assessPairStage({ stage, rel, tiEl, tiQi, otherEl, otherQi, roleName, m
     if (otherQi.tier === 'weak') {
       return {
         stage,
-        tag: '外生力微',
+        tag: isBian ? '吉变待时' : '外生力微',
         tone: 'favorable',
         dynamicScore: 0.7,
-        sentence: `${roleName}${otherEl}（${otherQi.label}）虽来生体，但失令气弱、助力偏轻，仍须自身夯实`,
+        sentence: isBian
+          ? `终局虽呈变${otherEl}生体之吉，然${otherEl}在${monthLabel}处${otherQi.label}地、气犹未足，吉象兑现偏缓、宜待时彰`
+          : `${roleName}${otherEl}（${otherQi.label}）虽来生体，但失令气弱、助力偏轻，仍须自身夯实`,
       };
     }
     return {
@@ -479,10 +598,12 @@ function assessPairStage({ stage, rel, tiEl, tiQi, otherEl, otherQi, roleName, m
     if (tiQi.tier === 'weak') {
       return {
         stage,
-        tag: '和而力平',
+        tag: isBian ? '和而待旺' : '和而力平',
         tone: 'favorable',
         dynamicScore: 0.65,
-        sentence: `体与${roleName}虽同气比和，然${tiEl}在${monthLabel}属${tiQi.label}，平和无碍但宜稳步推进`,
+        sentence: isBian
+          ? `终局虽归${tiEl}比和顺象，然${tiEl}在${monthLabel}处${tiQi.label}地，成势稍缓、宜蓄力待令而彰`
+          : `体与${roleName}虽同气比和，然${tiEl}在${monthLabel}属${tiQi.label}，平和无碍但宜稳步推进`,
       };
     }
     return {
@@ -494,22 +615,40 @@ function assessPairStage({ stage, rel, tiEl, tiQi, otherEl, otherQi, roleName, m
     };
   }
 
-  // 体生用（泄气）
-  if (tiQi.tier === 'strong') {
+  // 体生用 / 变（泄气：严格覆盖五态环形代数全部四种真实组合）
+  if (tiQi.label === '旺') {
     return {
       stage,
-      tag: '旺而泄秀',
+      tag: '体旺堪泄',
       tone: 'favorable',
       dynamicScore: 0.35,
-      sentence: `体${tiEl}当令${tiQi.label}而生${roleName}${otherEl}，虽有付出却底气充裕，属顺势施为`,
+      sentence: `体${tiEl}当令旺而生相气之${roleName}${otherEl}，虽有付出耗神但底气充裕，属主动投入`,
+    };
+  }
+  if (tiQi.label === '相') {
+    return {
+      stage,
+      tag: isBian ? '泄而待时' : '体相用死',
+      tone: 'drain',
+      dynamicScore: -0.25,
+      sentence: `体${tiEl}处相态尚堪承受付出，然${roleName}${otherEl}在${monthLabel}处死地、眼下见效偏缓，宜控投入节奏`,
+    };
+  }
+  if (tiQi.label === '休') {
+    return {
+      stage,
+      tag: '休气生旺',
+      tone: 'drain',
+      dynamicScore: -0.75,
+      sentence: `体${tiEl}退气处休而反生当令之${roleName}${otherEl}（旺），耗泄偏重，宜防过度透支`,
     };
   }
   return {
     stage,
     tag: '体衰泄气',
-    tone: 'drain',
-    dynamicScore: -0.95,
-    sentence: `体${tiEl}本属${tiQi.label}又生${roleName}${otherEl}（${otherQi.label}），气机易外泄耗神，宜量力节流`,
+    tone: 'caution',
+    dynamicScore: -1.15,
+    sentence: `体${tiEl}失令处${tiQi.label}地又外泄生${roleName}${otherEl}（${otherQi.label}），气机耗损，宜量力节流`,
   };
 }
 
