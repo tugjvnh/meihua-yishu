@@ -1,0 +1,18 @@
+{
+  "name": "meihua-yishu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "寒梅星仪 · 梅花易数真随机起卦 Web 应用（本卦 / 互卦 / 变卦与 3D 特效）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  }
+}

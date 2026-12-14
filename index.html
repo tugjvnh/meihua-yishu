@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#071317" />
+    <title>寒梅星仪 · 梅花易数真随机起卦</title>
+    <meta
+      name="description"
+      content="基于密码学级真随机熵池与 3D 寒梅八卦星仪的梅花易数起卦程序，完整排盘本卦、互卦、变卦、动爻及体用五行生克推演。"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2308161a'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23e4be78' stroke-width='2'/%3E%3Cg transform='translate(32 32)' fill='%23f2c4ce'%3E%3Cellipse cy='-11' rx='5.5' ry='8' transform='rotate(0)'/%3E%3Cellipse cy='-11' rx='5.5' ry='8' transform='rotate(72)'/%3E%3Cellipse cy='-11' rx='5.5' ry='8' transform='rotate(144)'/%3E%3Cellipse cy='-11' rx='5.5' ry='8' transform='rotate(216)'/%3E%3Cellipse cy='-11' rx='5.5' ry='8' transform='rotate(288)'/%3E%3Ccircle r='4' fill='%23f5d48c'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="app-shell">
+      <nav class="top-bar" aria-label="顶部工具栏">
+        <div class="brand-lockup">
+          <span class="seal-stamp" aria-hidden="true">梅花</span>
+          <span class="brand-name">寒梅星仪</span>
+        </div>
+        <div class="top-actions">
+          <button type="button" class="tool-btn" id="openAuditBtn" aria-label="随机性校验">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19h16" />
+              <path d="M7 15V9" />
+              <path d="M12 15V5" />
+              <path d="M17 15v-4" />
+            </svg>
+            <span>随机校验</span>
+          </button>
+          <button type="button" class="tool-btn" id="openHistoryBtn" aria-label="历史卦录">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span>卦录</span>
+            <span class="count-dot" id="historyCount" hidden>0</span>
+          </button>
+          <button type="button" class="tool-btn" id="soundToggleBtn" aria-pressed="true" aria-label="切换清音">
+            <svg id="soundIconOn" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11 5L6 9H3v6h3l5 4V5z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+            <svg id="soundIconOff" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <path d="M11 5L6 9H3v6h3l5 4V5z" />
+              <path d="M22 9l-6 6" />
+              <path d="M16 9l6 6" />
+            </svg>
+            <span id="soundLabel">清音</span>
+          </button>
+        </div>
+      </nav>
+
+      <main class="main-stage">
+        <header class="hero-header">
+          <h1>梅花易数 · 寒梅起卦</h1>
+          <p class="hero-sub">静心默念所问，拨动星轨梅影，本 · 互 · 变三象自明</p>
+        </header>
+
+        <section class="stage-viewport" id="stage" aria-label="寒梅八卦星仪三维视窗">
+          <!-- WebGL 未加载或不支持时的雅致 SVG 备选星仪 -->
+          <div class="stage-fallback" id="stageFallback" aria-hidden="true">
+            <svg class="fallback-astrolabe" viewBox="0 0 360 360">
+              <circle cx="180" cy="180" r="146" fill="none" stroke="rgba(230,192,123,0.45)" stroke-width="1.2" stroke-dasharray="4 6" />
+              <circle cx="180" cy="180" r="118" fill="none" stroke="rgba(230,192,123,0.68)" stroke-width="1.5" />
+              <circle cx="180" cy="180" r="76" fill="none" stroke="rgba(110,196,156,0.38)" stroke-width="1" />
+              <g transform="translate(180 180)" fill="#f2c6cf" opacity="0.86">
+                <ellipse cy="-24" rx="11" ry="17" transform="rotate(0)" />
+                <ellipse cy="-24" rx="11" ry="17" transform="rotate(72)" />
+                <ellipse cy="-24" rx="11" ry="17" transform="rotate(144)" />
+                <ellipse cy="-24" rx="11" ry="17" transform="rotate(216)" />
+                <ellipse cy="-24" rx="11" ry="17" transform="rotate(288)" />
+                <circle r="8" fill="#f6d88e" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- 抽卦多阶段仪式叠加层 -->
+          <div class="ritual-layer" id="ritualLayer" aria-hidden="true">
+            <div class="ritual-aura"></div>
+            <svg class="ritual-bagua-ring ring-outer" viewBox="0 0 320 320">
+              <circle cx="160" cy="160" r="148" fill="none" stroke="rgba(244,210,145,0.75)" stroke-width="1.2" />
+              <circle cx="160" cy="160" r="136" fill="none" stroke="rgba(244,210,145,0.35)" stroke-width="1" stroke-dasharray="3 8" />
+              <g fill="#f7e2b2" font-size="16" text-anchor="middle" font-family="Noto Serif SC, serif">
+                <text x="160" y="28">☰</text>
+                <text x="254" y="68">☱</text>
+                <text x="294" y="166">☲</text>
+                <text x="254" y="262">☳</text>
+                <text x="160" y="302">☷</text>
+                <text x="66" y="262">☶</text>
+                <text x="26" y="166">☵</text>
+                <text x="66" y="68">☴</text>
+              </g>
+            </svg>
+            <svg class="ritual-bagua-ring ring-inner" viewBox="0 0 240 240">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="rgba(232,102,80,0.65)" stroke-width="1.2" stroke-dasharray="12 6" />
+              <circle cx="120" cy="120" r="88" fill="none" stroke="rgba(244,210,145,0.45)" stroke-width="1" />
+            </svg>
+            <div class="ritual-dust" id="ritualDust"></div>
+            <div class="ritual-center-readout">
+              <div class="ritual-spin-glyph" id="ritualSpinGlyph">☰☷</div>
+              <div class="ritual-spin-name" id="ritualSpinName">流光轮转</div>
+              <div class="ritual-yao-preview" id="ritualYaoPreview"></div>
+            </div>
+          </div>
+
+          <div class="stage-status" id="stageStatus" aria-live="polite">
+            六十四卦随星流转 · 点击或长按蓄力起卦
+          </div>
+        </section>
+
+        <section class="control-dock" aria-label="起卦操作区">
+          <div class="question-field">
+            <input
+              type="text"
+              id="questionInput"
+              maxlength="48"
+              placeholder="默念所问之事（选填，如：近期项目推进、出行、抉择…）"
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="起卦方式">
+            <button type="button" role="tab" class="mode-tab is-active" data-mode="random" aria-selected="true">
+              心念真随机
+            </button>
+            <button type="button" role="tab" class="mode-tab" data-mode="number" aria-selected="false">
+              报数起卦
+            </button>
+            <button type="button" role="tab" class="mode-tab" data-mode="time" aria-selected="false">
+              时间起卦
+            </button>
+          </div>
+
+          <div class="mode-panel" id="numberPanel" hidden>
+            <div class="num-inputs">
+              <label class="num-field">
+                <span>上卦数</span>
+                <input type="number" id="numUpper" min="1" max="999999" inputmode="numeric" placeholder="随机" />
+              </label>
+              <label class="num-field">
+                <span>下卦数</span>
+                <input type="number" id="numLower" min="1" max="999999" inputmode="numeric" placeholder="随机" />
+              </label>
+              <label class="num-field">
+                <span>动爻数（选填）</span>
+                <input type="number" id="numMoving" min="1" max="999999" inputmode="numeric" placeholder="两数之和" />
+              </label>
+            </div>
+          </div>
+
+          <div class="mode-panel" id="timePanel" hidden>
+            <p class="time-preview" id="timePreview">以当下农历年月日时自动演卦</p>
+          </div>
+
+          <div class="cast-action-row">
+            <button type="button" class="cast-btn" id="castBtn">
+              <span class="cast-btn-charge-bar" id="chargeBar" aria-hidden="true"></span>
+              <span class="cast-btn-text" id="castBtnText">诚心起卦</span>
+            </button>
+            <button type="button" class="ghost-pill" id="reopenResultBtn" hidden>
+              查看本·互·变
+            </button>
+          </div>
+
+          <p class="entropy-whisper" id="entropyWhisper">
+            轻触即抽 · 按住按钮可散梅聚熵，松手凝成卦象（CSPRNG 无偏采样）
+          </p>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        采用 Web Crypto 真随机与交互微秒熵混合排盘 · 仅供易学文化研习参考
+      </footer>
+    </div>
+
+    <!-- 本 · 互 · 变 卦盘揭晓弹窗 -->
+    <div class="modal-backdrop" id="resultOverlay" hidden>
+      <article class="result-scroll" role="dialog" aria-modal="true" aria-labelledby="resultHeadline">
+        <button type="button" class="modal-close" id="closeResultBtn" aria-label="关闭卦盘">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+
+        <header class="result-header">
+          <div class="result-title-row">
+            <h2 id="resultHeadline">本 · 互 · 变 卦盘</h2>
+            <span class="verdict-seal" id="resultVerdictSeal">始顺终吉</span>
+          </div>
+          <p class="result-question" id="resultQuestion" hidden></p>
+          <div class="result-meta-line" id="resultMetaLine"></div>
+        </header>
+
+        <!-- 三卦并列核心区：本卦 → 互卦 → 变卦 -->
+        <section class="tri-hex-grid" aria-label="本卦、互卦、变卦三象">
+          <div class="hex-column is-selected" data-hex-tab="ben" tabindex="0" role="button" aria-pressed="true">
+            <div class="hex-stage-tag tag-ben">本 卦 · 始</div>
+            <div class="hex-svg-mount" id="svgBen"></div>
+            <h3 class="hex-name" id="nameBen">—</h3>
+            <p class="hex-trigrams" id="triBen">—</p>
+            <span class="hex-rel-chip" id="chipBen">—</span>
+          </div>
+
+          <div class="hex-flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 32 24" width="26" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12h22M20 6l6 6-6 6" />
+            </svg>
+          </div>
+
+          <div class="hex-column" data-hex-tab="hu" tabindex="0" role="button" aria-pressed="false">
+            <div class="hex-stage-tag tag-hu">互 卦 · 中</div>
+            <div class="hex-svg-mount" id="svgHu"></div>
+            <h3 class="hex-name" id="nameHu">—</h3>
+            <p class="hex-trigrams" id="triHu">—</p>
+            <span class="hex-rel-chip" id="chipHu">—</span>
+          </div>
+
+          <div class="hex-flow-arrow" aria-hidden="true">
+            <svg viewBox="0 0 32 24" width="26" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12h22M20 6l6 6-6 6" />
+            </svg>
+          </div>
+
+          <div class="hex-column" data-hex-tab="bian" tabindex="0" role="button" aria-pressed="false">
+            <div class="hex-stage-tag tag-bian">变 卦 · 终</div>
+            <div class="hex-svg-mount" id="svgBian"></div>
+            <h3 class="hex-name" id="nameBian">—</h3>
+            <p class="hex-trigrams" id="triBian">—</p>
+            <span class="hex-rel-chip" id="chipBian">—</span>
+          </div>
+        </section>
+
+        <!-- 动爻与体用五行流转 -->
+        <section class="tiyong-band" aria-label="动爻与体用生克">
+          <div class="tiyong-pills" id="tiyongPills"></div>
+          <p class="tiyong-narrative" id="tiyongNarrative"></p>
+          <p class="pure-note" id="pureNote" hidden></p>
+        </section>
+
+        <!-- 选定卦象的卦辞、象曰、白话象意 -->
+        <section class="scripture-box" aria-label="卦辞与象意">
+          <div class="scripture-header">
+            <span class="scripture-title" id="scriptureTitle">本卦辞象</span>
+            <span class="scripture-tip">点击上方本 / 互 / 变可切换阅览辞象</span>
+          </div>
+          <dl class="scripture-list">
+            <div>
+              <dt>卦辞</dt>
+              <dd id="scriptureGuaCi">—</dd>
+            </div>
+            <div>
+              <dt>象曰</dt>
+              <dd id="scriptureXiang">—</dd>
+            </div>
+            <div>
+              <dt>象意</dt>
+              <dd id="scriptureHint">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <footer class="result-actions">
+          <button type="button" class="cast-btn cast-btn-sm" id="castAgainBtn">再起一卦</button>
+          <button type="button" class="secondary-btn" id="exportPngBtn">保存高清卦签</button>
+          <button type="button" class="secondary-btn" id="copyTextBtn">复制文字卦盘</button>
+        </footer>
+      </article>
+    </div>
+
+    <!-- 随机性校验弹窗 -->
+    <div class="modal-backdrop" id="auditOverlay" hidden>
+      <section class="utility-modal" role="dialog" aria-modal="true" aria-labelledby="auditTitle">
+        <button type="button" class="modal-close" id="closeAuditBtn" aria-label="关闭随机校验">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <h2 id="auditTitle">真随机熵池与卡方均匀性校验</h2>
+        <p class="utility-desc">
+          每次起卦均从操作系统密码学随机源（<code>crypto.getRandomValues</code>）采集 512 位新熵，混合当前鼠标轨迹、按键微秒时间与按住蓄力时长，经 <code>SHA-256</code> 白化后采用<strong>无偏拒绝采样</strong>分别抽取上卦（1–8）、下卦（1–8）与动爻（1–6），确保全部 384 种本变组合严格等概率且彼此独立。
+        </p>
+
+        <div class="entropy-live-grid">
+          <div class="entropy-stat">
+            <span>已采集交互微秒熵</span>
+            <strong id="auditSampleCount">0</strong>
+          </div>
+          <div class="entropy-stat">
+            <span>最近一次卦象指纹</span>
+            <strong id="auditLastFp">尚未起卦</strong>
+          </div>
+        </div>
+
+        <div class="audit-trigger-row">
+          <button type="button" class="cast-btn cast-btn-sm" id="runAuditBtn">现场运行 10,000 次卡方检验</button>
+          <span class="audit-badge" id="auditBadge" hidden></span>
+        </div>
+
+        <div class="audit-results" id="auditResults" hidden></div>
+      </section>
+    </div>
+
+    <!-- 历史卦录侧边抽屉 -->
+    <div class="drawer-backdrop" id="historyOverlay" hidden>
+      <aside class="history-drawer" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <header class="drawer-header">
+          <h2 id="historyTitle">历史卦录</h2>
+          <div class="drawer-header-actions">
+            <button type="button" class="text-danger-btn" id="clearHistoryBtn">清空</button>
+            <button type="button" class="modal-close inline-close" id="closeHistoryBtn" aria-label="关闭卦录">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+        </header>
+        <div class="history-list" id="historyList"></div>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
