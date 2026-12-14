@@ -95,7 +95,7 @@ function drawHexCanvas(ctx, hex, cx, topY, role, movingIdx) {
  */
 export function exportReadingCardPNG(reading) {
   const W = 1080;
-  const H = 1580;
+  const H = 1660;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -129,19 +129,24 @@ export function exportReadingCardPNG(reading) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3d9a4';
   ctx.font = '600 54px "Noto Serif SC", "Songti SC", Georgia, serif';
-  ctx.fillText('寒 梅 星 仪 · 梅 花 易 数', W / 2, 152);
+  ctx.fillText('寒 梅 星 仪 · 梅 花 易 数', W / 2, 148);
 
+  const mq = reading.monthQi;
   const timeStr = new Date(reading.timestamp).toLocaleString('zh-CN', { hour12: false });
-  ctx.fillStyle = 'rgba(227, 206, 168, 0.78)';
-  ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
-  ctx.fillText(`${timeStr}  ·  ${reading.method}`, W / 2, 200);
+  ctx.fillStyle = 'rgba(227, 206, 168, 0.8)';
+  ctx.font = '23px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText(`${timeStr}  ·  ${mq.shortLabel}  ·  ${reading.method}`, W / 2, 194);
 
-  let cursorY = 256;
+  ctx.fillStyle = 'rgba(159, 216, 200, 0.85)';
+  ctx.font = '21px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText(`月令五态：${mq.formula}`, W / 2, 230);
+
+  let cursorY = 272;
   if (reading.question) {
     ctx.fillStyle = '#f8e6be';
-    ctx.font = '30px "Noto Serif SC", "Songti SC", serif';
+    ctx.font = '29px "Noto Serif SC", "Songti SC", serif';
     ctx.fillText(`所问：${reading.question}`, W / 2, cursorY);
-    cursorY += 46;
+    cursorY += 42;
   }
 
   // 分隔金线
@@ -157,7 +162,7 @@ export function exportReadingCardPNG(reading) {
   ctx.stroke();
 
   // 三卦区：本卦 / 互卦 / 变卦
-  const panelTop = cursorY + 46;
+  const panelTop = cursorY + 42;
   const cols = [
     { role: 'ben', title: '本 卦 · 始', hex: reading.ben, x: 222 },
     { role: 'hu', title: '互 卦 · 中', hex: reading.hu, x: 540 },
@@ -179,86 +184,93 @@ export function exportReadingCardPNG(reading) {
 
     ctx.fillStyle = '#fbf0d8';
     ctx.font = '600 40px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillText(col.hex.name, col.x, panelTop + 266);
+    ctx.fillText(col.hex.name, col.x, panelTop + 264);
 
-    ctx.fillStyle = 'rgba(226, 206, 170, 0.85)';
-    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillStyle = 'rgba(226, 206, 170, 0.88)';
+    ctx.font = '21px "Noto Serif SC", "Songti SC", serif';
     ctx.fillText(
-      `上${col.hex.upper.name}${col.hex.upper.element} · 下${col.hex.lower.name}${col.hex.lower.element}`,
+      `上${col.hex.upper.name}${col.hex.upper.element}[${col.hex.upper.qi.label}] · 下${col.hex.lower.name}${col.hex.lower.element}[${col.hex.lower.qi.label}]`,
       col.x,
-      panelTop + 306
+      panelTop + 302
     );
   });
 
-  // 动爻 & 体用框
-  const boxY = panelTop + 356;
+  // 动爻 & 月令气数流转框
+  const boxY = panelTop + 346;
   ctx.fillStyle = 'rgba(255, 240, 210, 0.045)';
   ctx.strokeStyle = 'rgba(224, 186, 118, 0.34)';
   ctx.lineWidth = 1.5;
-  ctx.fillRect(96, boxY, W - 192, 232);
-  ctx.strokeRect(96, boxY, W - 192, 232);
+  ctx.fillRect(96, boxY, W - 192, 314);
+  ctx.strokeRect(96, boxY, W - 192, 314);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f27a63';
-  ctx.font = '600 28px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '600 26px "Noto Serif SC", "Songti SC", serif';
   ctx.fillText(
     `动爻：${reading.movingYaoLabel}（第 ${reading.movingLine} 爻 · ${reading.movingChangeDesc}）`,
     W / 2,
-    boxY + 52
+    boxY + 46
   );
 
   const tiColor = ELEMENT_META[reading.tiTrigram.element].color;
   ctx.fillStyle = tiColor;
-  ctx.font = '600 32px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '600 30px "Noto Serif SC", "Songti SC", serif';
   ctx.fillText(
-    `体${reading.tiTrigram.name}${reading.tiTrigram.element} · 用${reading.yongTrigram.name}${reading.yongTrigram.element}  ｜  ${reading.synthesis.verdict}`,
+    `体${reading.tiTrigram.name}${reading.tiTrigram.element}[${reading.tiTrigram.qi.fullLabel}] · 用${reading.yongTrigram.name}${reading.yongTrigram.element}[${reading.yongTrigram.qi.label}] ｜ ${reading.synthesis.verdict}`,
     W / 2,
-    boxY + 104
+    boxY + 94
   );
 
   ctx.fillStyle = '#eedab6';
-  ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
-  const synthLines = wrapText(ctx, reading.synthesis.narrative, W - 260);
-  synthLines.slice(0, 3).forEach((ln, i) => {
-    ctx.fillText(ln, W / 2, boxY + 150 + i * 34);
+  ctx.font = '23px "Noto Serif SC", "Songti SC", serif';
+  const synthLines = wrapText(ctx, reading.synthesis.narrative, W - 252);
+  synthLines.slice(0, 4).forEach((ln, i) => {
+    ctx.fillText(ln, W / 2, boxY + 138 + i * 32);
+  });
+
+  ctx.fillStyle = 'rgba(159, 216, 200, 0.9)';
+  ctx.font = '21px "Noto Serif SC", "Songti SC", serif';
+  const timingLines = wrapText(ctx, reading.synthesis.timingHint, W - 252);
+  timingLines.slice(0, 2).forEach((ln, i) => {
+    ctx.fillText(ln, W / 2, boxY + 266 + i * 28);
   });
 
   // 卦辞与象曰
-  let textY = boxY + 292;
+  let textY = boxY + 368;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#e8c47e';
-  ctx.font = '600 27px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '600 26px "Noto Serif SC", "Songti SC", serif';
   ctx.fillText(`【本卦 · ${reading.ben.name}】`, 104, textY);
-  textY += 42;
+  textY += 40;
 
   ctx.fillStyle = '#f7e9cc';
-  ctx.font = '25px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
   const guaLines = wrapText(ctx, `卦辞：${reading.ben.guaCi}`, W - 208);
   guaLines.forEach((ln) => {
     ctx.fillText(ln, 104, textY);
-    textY += 38;
+    textY += 36;
   });
 
   const xiangLines = wrapText(ctx, `象曰：${reading.ben.xiang}`, W - 208);
   xiangLines.forEach((ln) => {
     ctx.fillText(ln, 104, textY);
-    textY += 38;
+    textY += 36;
   });
 
-  textY += 10;
+  textY += 8;
   ctx.fillStyle = '#9fd0c2';
-  ctx.font = '24px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '23px "Noto Serif SC", "Songti SC", serif';
   const huLines = wrapText(ctx, `互卦【${reading.hu.name}】：${reading.hu.hint}`, W - 208);
   huLines.forEach((ln) => {
     ctx.fillText(ln, 104, textY);
-    textY += 36;
+    textY += 34;
   });
 
   ctx.fillStyle = '#ffcf74';
   const bianLines = wrapText(ctx, `变卦【${reading.bian.name}】：${reading.bian.hint}`, W - 208);
   bianLines.forEach((ln) => {
     ctx.fillText(ln, 104, textY);
-    textY += 36;
+    textY += 34;
   });
 
   // 页脚随机熵指纹

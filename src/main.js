@@ -13,6 +13,7 @@ import {
   castByCurrentTime,
   formatReadingAsText,
 } from './core/meihua.js';
+import { getMonthlyQiContext } from './core/solarTerm.js';
 import { PlumAstrolabeScene } from './scene/PlumAstrolabeScene.js';
 import { soundscape } from './audio/soundscape.js';
 import { renderHexagramSVG } from './ui/hexagramSvg.js';
@@ -24,6 +25,7 @@ const MAX_HISTORY = 30;
 const $ = (sel) => document.querySelector(sel);
 
 const dom = {
+  monthQiBadge: $('#monthQiBadge'),
   stage: $('#stage'),
   stageFallback: $('#stageFallback'),
   stageStatus: $('#stageStatus'),
@@ -74,6 +76,7 @@ const dom = {
   chipBian: $('#chipBian'),
   tiyongPills: $('#tiyongPills'),
   tiyongNarrative: $('#tiyongNarrative'),
+  tiyongTiming: $('#tiyongTiming'),
   pureNote: $('#pureNote'),
   scriptureTitle: $('#scriptureTitle'),
   scriptureGuaCi: $('#scriptureGuaCi'),
@@ -380,7 +383,19 @@ async function performCast(holdDurationMs = 0) {
   }
 }
 
-// 渲染完整 本·互·变 卦盘
+function renderQiTag(qi) {
+  return `<em class="qi-tag" style="color:${qi.color};background:${qi.bg};border-color:${qi.border}" title="${qi.desc}">${qi.label}</em>`;
+}
+
+function updateLiveMonthBadge() {
+  if (!dom.monthQiBadge) return;
+  const mq = getMonthlyQiContext(new Date());
+  dom.monthQiBadge.textContent = mq.shortLabel;
+  dom.monthQiBadge.title = `${mq.solarTerm}后 · ${mq.season}${mq.monthLabel}（${mq.note}）｜${mq.formula}`;
+}
+updateLiveMonthBadge();
+
+// 渲染完整 本·互·变 卦盘（含节气月令旺衰与动态气数流转）
 function presentReading(reading, saveToHistory = false) {
   currentReading = reading;
   dom.reopenResultBtn.hidden = false;
@@ -398,10 +413,13 @@ function presentReading(reading, saveToHistory = false) {
     dom.resultQuestion.hidden = true;
   }
 
+  const mq = reading.monthQi;
   const timeStr = new Date(reading.timestamp).toLocaleString('zh-CN', { hour12: false });
   const fpStr = reading.entropyMeta ? ` · 熵指纹 #${reading.entropyMeta.fingerprint}` : '';
   const noteStr = reading.castNote ? ` · ${reading.castNote}` : '';
-  dom.resultMetaLine.textContent = `${timeStr} · ${reading.method}${noteStr}${fpStr}`;
+  dom.resultMetaLine.textContent = `${timeStr} · ${mq.shortLabel} · ${reading.method}${noteStr}${fpStr}`;
+
+  const [startStage, midStage, endStage] = reading.dynamics.stages;
 
   // 本卦
   dom.svgBen.innerHTML = renderHexagramSVG(reading.ben, {
@@ -410,16 +428,16 @@ function presentReading(reading, saveToHistory = false) {
     tiPosition: reading.tiPosition,
   });
   dom.nameBen.textContent = `${reading.ben.name} ${reading.ben.unicode}`;
-  dom.triBen.textContent = `上${reading.ben.upper.name}${reading.ben.upper.element} · 下${reading.ben.lower.name}${reading.ben.lower.element}`;
-  dom.chipBen.textContent = `本：${reading.relations.ben.label}（${reading.relations.ben.short}）`;
-  dom.chipBen.className = `hex-rel-chip tone-${reading.relations.ben.tone}`;
+  dom.triBen.innerHTML = `上${reading.ben.upper.name}${reading.ben.upper.element}${renderQiTag(reading.ben.upper.qi)} · 下${reading.ben.lower.name}${reading.ben.lower.element}${renderQiTag(reading.ben.lower.qi)}`;
+  dom.chipBen.textContent = `起：${reading.relations.ben.label} · ${startStage.tag}`;
+  dom.chipBen.className = `hex-rel-chip tone-${startStage.tone}`;
 
   // 互卦
   dom.svgHu.innerHTML = renderHexagramSVG(reading.hu, { role: 'hu' });
   dom.nameHu.textContent = `${reading.hu.name} ${reading.hu.unicode}`;
-  dom.triHu.textContent = `上互${reading.hu.upper.name}${reading.hu.upper.element} · 下互${reading.hu.lower.name}${reading.hu.lower.element}`;
-  dom.chipHu.textContent = `互：${reading.relations.huUpper.label} / ${reading.relations.huLower.label}`;
-  dom.chipHu.className = `hex-rel-chip tone-${reading.relations.huUpper.tone}`;
+  dom.triHu.innerHTML = `上互${reading.hu.upper.name}${reading.hu.upper.element}${renderQiTag(reading.hu.upper.qi)} · 下互${reading.hu.lower.name}${reading.hu.lower.element}${renderQiTag(reading.hu.lower.qi)}`;
+  dom.chipHu.textContent = `承：${midStage.tag}`;
+  dom.chipHu.className = `hex-rel-chip tone-${midStage.tone}`;
 
   // 变卦
   dom.svgBian.innerHTML = renderHexagramSVG(reading.bian, {
@@ -427,29 +445,35 @@ function presentReading(reading, saveToHistory = false) {
     movingIdx: reading.movingIdx,
   });
   dom.nameBian.textContent = `${reading.bian.name} ${reading.bian.unicode}`;
-  dom.triBian.textContent = `上${reading.bian.upper.name}${reading.bian.upper.element} · 下${reading.bian.lower.name}${reading.bian.lower.element}`;
-  dom.chipBian.textContent = `变：${reading.relations.bian.label}（${reading.relations.bian.short}）`;
-  dom.chipBian.className = `hex-rel-chip tone-${reading.relations.bian.tone}`;
+  dom.triBian.innerHTML = `上${reading.bian.upper.name}${reading.bian.upper.element}${renderQiTag(reading.bian.upper.qi)} · 下${reading.bian.lower.name}${reading.bian.lower.element}${renderQiTag(reading.bian.lower.qi)}`;
+  dom.chipBian.textContent = `结：${reading.relations.bian.label} · ${endStage.tag}`;
+  dom.chipBian.className = `hex-rel-chip tone-${endStage.tone}`;
 
-  // 动爻 & 体用标签
+  // 月令、动爻、体用与通关标签
   const tiMeta = ELEMENT_META[reading.tiTrigram.element];
   const yongMeta = ELEMENT_META[reading.yongTrigram.element];
   const bianMeta = ELEMENT_META[reading.bianYongTrigram.element];
+  const medPill = reading.dynamics.mediation?.active
+    ? `<span class="tiyong-pill is-mediation" title="${escapeHtml(reading.dynamics.mediation.detail)}">通关 · ${reading.dynamics.mediation.shortLabel}</span>`
+    : '';
 
   dom.tiyongPills.innerHTML = `
-    <span class="tiyong-pill is-moving">动爻 · ${reading.movingYaoLabel}（第${reading.movingLine}爻 ${reading.movingChangeDesc}）</span>
+    <span class="tiyong-pill is-month" title="${mq.formula}">月令 · ${mq.monthLabel}${mq.element}旺（${mq.solarTerm}）</span>
+    <span class="tiyong-pill is-moving">动爻 · ${reading.movingYaoLabel}（${reading.movingChangeDesc}）</span>
     <span class="tiyong-pill" style="border-color:${tiMeta.border};background:${tiMeta.bg};color:${tiMeta.color}">
-      体卦 · ${reading.tiTrigram.name}${reading.tiTrigram.element}（${reading.tiPosition === 'upper' ? '上卦' : '下卦'}静）
+      体 · ${reading.tiTrigram.name}${reading.tiTrigram.element}[${reading.tiTrigram.qi.fullLabel}]
     </span>
     <span class="tiyong-pill" style="border-color:${yongMeta.border};background:${yongMeta.bg};color:${yongMeta.color}">
-      用卦 · ${reading.yongTrigram.name}${reading.yongTrigram.element}（${reading.yongPosition === 'upper' ? '上卦' : '下卦'}动）
+      用 · ${reading.yongTrigram.name}${reading.yongTrigram.element}[${reading.yongTrigram.qi.label}]
     </span>
     <span class="tiyong-pill" style="border-color:${bianMeta.border};background:${bianMeta.bg};color:${bianMeta.color}">
-      变出 · ${reading.bianYongTrigram.name}${reading.bianYongTrigram.element}
+      变 · ${reading.bianYongTrigram.name}${reading.bianYongTrigram.element}[${reading.bianYongTrigram.qi.label}]
     </span>
+    ${medPill}
   `;
 
   dom.tiyongNarrative.textContent = reading.synthesis.narrative;
+  dom.tiyongTiming.textContent = `${reading.synthesis.timingHint}（气数趋势供研习参考，实断宜合参所问之事与外应）`;
   if (reading.pureNote) {
     dom.pureNote.textContent = reading.pureNote;
     dom.pureNote.hidden = false;
@@ -681,9 +705,9 @@ function renderHistoryDrawer() {
         question: item.question,
         castNote: item.castNote,
         entropyMeta: item.entropyMeta,
+        timestamp: item.timestamp,
       });
       rebuilt.id = item.id;
-      rebuilt.timestamp = item.timestamp;
       closeHistoryDrawer();
       presentReading(rebuilt, false);
     });
